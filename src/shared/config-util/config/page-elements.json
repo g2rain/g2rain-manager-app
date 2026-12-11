@@ -1,38 +1,6 @@
 [
   {
     "parentId": null,
-    "pageElementName": "新增",
-    "pageElementCode": "anonymous_entry:add",
-    "pageElementType": "button",
-    "pageCode": "application_authorization",
-    "status": "ENABLED"
-  },
-  {
-    "parentId": null,
-    "pageElementName": "删除",
-    "pageElementCode": "anonymous_entry:delete",
-    "pageElementType": "button",
-    "pageCode": "application_authorization",
-    "status": "ENABLED"
-  },
-  {
-    "parentId": null,
-    "pageElementName": "编辑",
-    "pageElementCode": "anonymous_entry:edit",
-    "pageElementType": "button",
-    "pageCode": "application_authorization",
-    "status": "ENABLED"
-  },
-  {
-    "parentId": null,
-    "pageElementName": "状态变更",
-    "pageElementCode": "anonymous_entry:status_update",
-    "pageElementType": "switch",
-    "pageCode": "application_authorization",
-    "status": "ENABLED"
-  },
-  {
-    "parentId": null,
     "pageElementName": "control_utils_sync",
     "pageElementCode": "application_authorization:control_utils_sync",
     "pageElementType": "button",
@@ -221,6 +189,38 @@
     "pageElementCode": "control_unit:status_update",
     "pageElementType": "switch",
     "pageCode": "control_unit",
+    "status": "ENABLED"
+  },
+  {
+    "parentId": null,
+    "pageElementName": "删除",
+    "pageElementCode": "file_object:delete",
+    "pageElementType": "button",
+    "pageCode": "file_object",
+    "status": "ENABLED"
+  },
+  {
+    "parentId": null,
+    "pageElementName": "publish",
+    "pageElementCode": "file_object:publish",
+    "pageElementType": "button",
+    "pageCode": "file_object",
+    "status": "ENABLED"
+  },
+  {
+    "parentId": null,
+    "pageElementName": "rename",
+    "pageElementCode": "file_object:rename",
+    "pageElementType": "button",
+    "pageCode": "file_object",
+    "status": "ENABLED"
+  },
+  {
+    "parentId": null,
+    "pageElementName": "upload",
+    "pageElementCode": "file_object:upload",
+    "pageElementType": "button",
+    "pageCode": "file_object",
     "status": "ENABLED"
   },
   {

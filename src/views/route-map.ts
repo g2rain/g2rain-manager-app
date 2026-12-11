@@ -237,6 +237,16 @@ export const routeMap: Record<string, ViewRouteConfig> = {
       showInHome: true,
     },
   },
+  '/file_object': {
+    component: () => import('@/views/file_object/index.vue'),
+    name: 'FileObject',
+    meta: {
+      titleKey: 'MG_ROUTE_FILE_OBJECT',
+      titleDefault: '文件库',
+      requiresAuth: true,
+      showInHome: true,
+    },
+  },
 };
 
 /**

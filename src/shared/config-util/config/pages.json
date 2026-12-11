@@ -93,5 +93,10 @@
     "pageName": "外部企业",
     "pageCode": "idp_enterprise_organ",
     "linkPath": "/idp_enterprise_organ"
+  },
+  {
+    "pageName": "文件库",
+    "pageCode": "file_object",
+    "linkPath": "/file_object"
   }
 ]
