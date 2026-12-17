@@ -217,10 +217,42 @@
   },
   {
     "parentId": null,
+    "pageElementName": "transfer",
+    "pageElementCode": "file_object:transfer",
+    "pageElementType": "button",
+    "pageCode": "file_object",
+    "status": "ENABLED"
+  },
+  {
+    "parentId": null,
     "pageElementName": "upload",
     "pageElementCode": "file_object:upload",
     "pageElementType": "button",
     "pageCode": "file_object",
+    "status": "ENABLED"
+  },
+  {
+    "parentId": null,
+    "pageElementName": "新增",
+    "pageElementCode": "file_storage:add",
+    "pageElementType": "button",
+    "pageCode": "file_storage",
+    "status": "ENABLED"
+  },
+  {
+    "parentId": null,
+    "pageElementName": "删除",
+    "pageElementCode": "file_storage:delete",
+    "pageElementType": "button",
+    "pageCode": "file_storage",
+    "status": "ENABLED"
+  },
+  {
+    "parentId": null,
+    "pageElementName": "编辑",
+    "pageElementCode": "file_storage:edit",
+    "pageElementType": "button",
+    "pageCode": "file_storage",
     "status": "ENABLED"
   },
   {

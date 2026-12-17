@@ -10,6 +10,12 @@ export enum FileSource {
   GENERATED = 'GENERATED',
 }
 
+/** 保留方式（file_object.retention） */
+export enum FileRetention {
+  TRANSIENT = 'TRANSIENT',
+  PERSISTENT = 'PERSISTENT',
+}
+
 /** 文件库记录 */
 export interface FileObject extends BaseVo {
   organId: number;
@@ -19,7 +25,9 @@ export interface FileObject extends BaseVo {
   contentType: string;
   size: number;
   sha256: string;
-  storage: string;
+  storageId?: number | null;
+  retention: string;
+  expireTime?: string | null;
   publicFlag: number;
   source: string;
 }
@@ -30,6 +38,8 @@ export interface FileObjectQuery extends BaseSelectListDto {
   name?: string;
   publicFlag?: number;
   source?: string;
+  retention?: string;
+  storageId?: number;
 }
 
 /** 分片上传初始化结果 */
@@ -47,7 +57,14 @@ export interface FilePart {
 /** 上传选项 */
 export interface FileUploadOptions {
   organId?: number;
+  storageId: number;
   publicFlag: number;
   /** 进度回调，取值 0–100 */
   onProgress?: (percent: number) => void;
+}
+
+/** 转存结果 */
+export interface FileTransferResult {
+  fileId: number;
+  transferred: boolean;
 }

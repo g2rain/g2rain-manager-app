@@ -247,6 +247,16 @@ export const routeMap: Record<string, ViewRouteConfig> = {
       showInHome: true,
     },
   },
+  '/file_storage': {
+    component: () => import('@/views/file_storage/index.vue'),
+    name: 'FileStorage',
+    meta: {
+      titleKey: 'MG_ROUTE_FILE_STORAGE',
+      titleDefault: '存储配置',
+      requiresAuth: true,
+      showInHome: true,
+    },
+  },
 };
 
 /**

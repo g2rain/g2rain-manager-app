@@ -5,7 +5,14 @@
 
 import { getHttpClient } from '@runtime/http';
 import type { PageData, PageSelectListDto } from '@platform/types/api.type';
-import type { FileObject, FileObjectQuery, FilePart, FileUploadInit, FileUploadOptions } from './type';
+import type {
+  FileObject,
+  FileObjectQuery,
+  FilePart,
+  FileTransferResult,
+  FileUploadInit,
+  FileUploadOptions,
+} from './type';
 
 const BASE = '/basis/file_object';
 const MULTIPART_HEADERS = { 'Content-Type': 'multipart/form-data' };
@@ -22,7 +29,7 @@ export class FileObjectApi {
 
   /** 分片上传整个文件，返回落库后的记录 */
   static async upload(file: File, options: FileUploadOptions): Promise<FileObject> {
-    const init = await FileObjectApi.initiate(file, options.organId);
+    const init = await FileObjectApi.initiate(file, options.organId, options.storageId);
     try {
       await FileObjectApi.uploadParts(file, init, options.onProgress);
     } catch (error) {
@@ -34,6 +41,11 @@ export class FileObjectApi {
       publicFlag: options.publicFlag,
     });
     return res.data;
+  }
+
+  static async transfer(fileIds: number[], storageId: number): Promise<FileTransferResult[]> {
+    const res = await http().post<FileTransferResult[]>(`${BASE}/transfer`, { fileIds, storageId });
+    return res.data ?? [];
   }
 
   static async publish(id: number): Promise<string> {
@@ -60,11 +72,12 @@ export class FileObjectApi {
     return res as unknown as Blob;
   }
 
-  private static async initiate(file: File, organId?: number): Promise<FileUploadInit> {
+  private static async initiate(file: File, organId: number | undefined, storageId: number): Promise<FileUploadInit> {
     const res = await http().post<FileUploadInit>(`${BASE}/multipart/initiate`, {
       name: file.name,
       size: file.size,
       organId,
+      storageId,
     });
     return res.data;
   }

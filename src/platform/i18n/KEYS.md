@@ -112,6 +112,8 @@
 | MG_LOGIN_TOKEN_* | 登陆日志 | login_token |
 | MG_RES_SETTINGS_* | 资源设置 | resource_settings |
 | MG_IDP_ENT_* | 外部企业 | idp_enterprise_organ |
+| MG_FILE_* | 文件库 | file_object |
+| MG_STORAGE_* | 存储配置 | file_storage |
 
 ## 改造范围说明
 

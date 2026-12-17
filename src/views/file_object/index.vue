@@ -13,6 +13,22 @@
             <el-option v-for="option in sourceOptions" :key="option.value" :label="option.label" :value="option.value" />
           </el-select>
         </el-form-item>
+        <el-form-item :label="$t('MG_FILE_FIELD_RETENTION', '保留方式')">
+          <el-select v-model="queryForm.retention" :placeholder="$t('MG_FILE_PH_RETENTION', '请选择保留方式')" clearable style="width: 140px">
+            <el-option v-for="option in retentionOptions" :key="option.value" :label="option.label" :value="option.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('MG_FILE_FIELD_STORAGE', '所在存储')">
+          <el-select
+            v-model="queryForm.storageId"
+            :placeholder="$t('MG_FILE_PH_STORAGE', '请选择存储')"
+            clearable
+            filterable
+            style="width: 180px"
+          >
+            <el-option v-for="option in queryStorageOptions" :key="option.value" :label="option.label" :value="option.value" />
+          </el-select>
+        </el-form-item>
         <el-form-item :label="$t('MG_FILE_FIELD_PUBLIC', '公开')">
           <el-select v-model="queryForm.publicFlag" :placeholder="$t('MG_FILE_PH_PUBLIC', '请选择')" clearable style="width: 120px">
             <el-option :label="$t('MG_FILE_PUBLIC_YES', '已公开')" :value="PUBLIC_YES" />
@@ -30,16 +46,39 @@
 
     <div class="file_object-page__header">
       <h2>{{ $t('MG_FILE_TITLE', '文件库') }}</h2>
-      <el-button type="primary" v-permission="'file_object:upload'" @click="openUpload">
-        {{ $t('MG_FILE_BTN_UPLOAD', '上传文件') }}
-      </el-button>
+      <div class="file_object-page__header-actions">
+        <el-button v-permission="'file_object:transfer'" :disabled="!selectedRows.length" @click="openBatchTransfer">
+          {{ $t('MG_FILE_BTN_BATCH_TRANSFER', '批量转存') }}
+        </el-button>
+        <el-button type="primary" v-permission="'file_object:upload'" @click="openUpload">
+          {{ $t('MG_FILE_BTN_UPLOAD', '上传文件') }}
+        </el-button>
+      </div>
     </div>
 
-    <SortableTable :data="tableData" border stripe style="width: 100%" :enable-multi-sort="true" @sort-change="handleSortChange">
+    <SortableTable
+      :data="tableData"
+      border
+      stripe
+      style="width: 100%"
+      :enable-multi-sort="true"
+      @sort-change="handleSortChange"
+      @selection-change="handleSelectionChange"
+    >
+      <el-table-column type="selection" width="48" />
       <el-table-column :label="$t('G2_FIELD_ORGAN', '所属机构')" width="140">
         <template #default="{ row }">{{ row.organName || row.organId }}</template>
       </el-table-column>
       <el-table-column prop="name" :label="$t('MG_FILE_FIELD_NAME', '文件名')" min-width="220" show-overflow-tooltip />
+      <el-table-column :label="$t('MG_FILE_FIELD_STORAGE', '所在存储')" min-width="140" show-overflow-tooltip>
+        <template #default="{ row }">{{ storageLabel(row) }}</template>
+      </el-table-column>
+      <el-table-column :label="$t('MG_FILE_FIELD_RETENTION', '保留方式')" width="100">
+        <template #default="{ row }">{{ retentionLabel(row.retention) }}</template>
+      </el-table-column>
+      <el-table-column :label="$t('MG_FILE_FIELD_EXPIRE', '到期时间')" width="180">
+        <template #default="{ row }">{{ row.expireTime || '' }}</template>
+      </el-table-column>
       <el-table-column prop="contentType" :label="$t('MG_FILE_FIELD_TYPE', '类型')" min-width="160" show-overflow-tooltip />
       <el-table-column :label="$t('MG_FILE_FIELD_SIZE', '大小')" width="110" align="right">
         <template #default="{ row }">{{ formatSize(row.size) }}</template>
@@ -57,12 +96,22 @@
         </template>
       </el-table-column>
       <TableColumn prop="createTime" :label="$t('G2_FIELD_CREATE_TIME', '创建时间')" width="180" sortable="custom" />
-      <el-table-column :label="$t('G2_FIELD_ACTION', '操作')" fixed="right" width="300">
+      <el-table-column :label="$t('G2_FIELD_ACTION', '操作')" fixed="right" width="360">
         <template #default="{ row }">
           <el-button v-if="isPreviewable(row.contentType)" type="primary" link size="small" @click="preview(row)">
             {{ $t('MG_FILE_BTN_PREVIEW', '预览') }}
           </el-button>
           <el-button type="primary" link size="small" @click="download(row)">{{ $t('MG_FILE_BTN_DOWNLOAD', '下载') }}</el-button>
+          <el-button
+            v-if="row.retention === FileRetention.TRANSIENT"
+            type="primary"
+            v-permission="'file_object:transfer'"
+            link
+            size="small"
+            @click="openTransfer([row])"
+          >
+            {{ $t('MG_FILE_BTN_TRANSFER', '转存') }}
+          </el-button>
           <el-button v-if="row.publicFlag === PUBLIC_YES" type="primary" v-permission="'file_object:publish'" link size="small" @click="copyPublicUrl(row)">
             {{ $t('MG_FILE_BTN_COPY_URL', '复制公开地址') }}
           </el-button>
@@ -100,6 +149,17 @@
         <el-form-item :label="$t('G2_FIELD_ORGAN', '所属机构')">
           <OrganSelect v-model="uploadForm.organId" :disabled="uploading" :placeholder="$t('G2_PH_ORGAN', '请选择所属机构')" width="100%" />
         </el-form-item>
+        <el-form-item :label="$t('MG_FILE_FIELD_STORAGE', '所在存储')" required>
+          <el-select
+            v-model="uploadForm.storageId"
+            :disabled="uploading || !uploadForm.organId"
+            :placeholder="$t('MG_FILE_PH_STORAGE', '请选择存储')"
+            filterable
+            style="width: 100%"
+          >
+            <el-option v-for="option in uploadStorageOptions" :key="option.value" :label="option.label" :value="option.value" />
+          </el-select>
+        </el-form-item>
         <el-form-item :label="$t('MG_FILE_FIELD_PUBLIC', '公开')">
           <el-switch v-model="uploadForm.public" :disabled="uploading" />
           <span class="file_object-page__hint">{{ $t('MG_FILE_TIP_PUBLIC', '公开后任何人凭公开地址都能访问') }}</span>
@@ -124,8 +184,32 @@
       <template #footer>
         <span class="dialog-footer">
           <el-button :disabled="uploading" @click="uploadVisible = false">{{ $t('G2_BTN_CANCEL', '取消') }}</el-button>
-          <el-button type="primary" :loading="uploading" :disabled="!uploadForm.file" @click="submitUpload">
+          <el-button type="primary" :loading="uploading" :disabled="!uploadForm.file || !uploadForm.storageId" @click="submitUpload">
             {{ $t('MG_FILE_BTN_UPLOAD', '上传文件') }}
+          </el-button>
+        </span>
+      </template>
+    </el-dialog>
+
+    <!-- 转存 -->
+    <el-dialog v-model="transferVisible" :title="$t('MG_FILE_DLG_TRANSFER', '转存')" width="480px">
+      <el-form label-width="100px">
+        <el-form-item :label="$t('MG_FILE_FIELD_STORAGE', '所在存储')" required>
+          <el-select
+            v-model="transferForm.storageId"
+            :placeholder="$t('MG_FILE_PH_STORAGE', '请选择存储')"
+            filterable
+            style="width: 100%"
+          >
+            <el-option v-for="option in transferStorageOptions" :key="option.value" :label="option.label" :value="option.value" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="transferVisible = false">{{ $t('G2_BTN_CANCEL', '取消') }}</el-button>
+          <el-button type="primary" :loading="transferring" :disabled="!transferForm.storageId" @click="submitTransfer">
+            {{ $t('MG_FILE_BTN_TRANSFER', '转存') }}
           </el-button>
         </span>
       </template>
@@ -149,7 +233,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, watch, onMounted } from 'vue';
 import type { FormInstance, FormRules, UploadFile, UploadInstance, UploadRawFile } from 'element-plus';
 import { ElMessageBox, ElMessage, genFileId } from 'element-plus';
 import { t } from '@platform/i18n';
@@ -157,11 +241,15 @@ import type { BaseSelectListDto, PageSelectListDto } from '@platform/types/api.t
 import { SortableTable, TableColumn, SortManagerButton, QueryForm } from '@g2rain/ui';
 import { OrganSelect } from '@g2rain/ui/platform';
 import { FileObjectApi } from './api';
-import { FileSource, type FileObject, type FileObjectQuery } from './type';
+import { FileStorageApi } from '../file_storage/api';
+import { FileRetention, FileSource, type FileObject, type FileObjectQuery } from './type';
 
 const PUBLIC_YES = 1;
 const PUBLIC_NO = 0;
 const SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
+const ACTIVE = 'ACTIVE';
+
+type StorageOption = { value: number; label: string };
 
 /** 与后端返回规则一致：这些类型可内联预览，其余只提供下载 */
 function isPreviewable(contentType: string): boolean {
@@ -187,8 +275,60 @@ const sourceOptions = [
   { value: FileSource.GENERATED, label: t('MG_FILE_SOURCE_GENERATED', '生成') },
 ];
 
+const retentionOptions = [
+  { value: FileRetention.TRANSIENT, label: t('MG_FILE_RETENTION_TRANSIENT', '暂存') },
+  { value: FileRetention.PERSISTENT, label: t('MG_FILE_RETENTION_PERSISTENT', '持久') },
+];
+
 function sourceLabel(source: string): string {
   return sourceOptions.find((option) => option.value === source)?.label ?? source;
+}
+
+function retentionLabel(retention: string): string {
+  return retentionOptions.find((option) => option.value === retention)?.label ?? retention;
+}
+
+// ---------------------------------------------------------------- 存储名称缓存（按机构拉一次）
+
+const storageNameById = reactive<Record<number, string>>({});
+const loadedOrganIds = new Set<number>();
+const queryStorageOptions = ref<StorageOption[]>([]);
+const uploadStorageOptions = ref<StorageOption[]>([]);
+const transferStorageOptions = ref<StorageOption[]>([]);
+
+async function loadActiveStorages(organId?: number): Promise<StorageOption[]> {
+  const list = await FileStorageApi.list({
+    organId,
+    status: ACTIVE,
+  });
+  return list.map((item) => ({ value: item.id, label: item.name }));
+}
+
+async function ensureStorageNames(rows: FileObject[]) {
+  const organIds = [...new Set(rows.map((row) => row.organId).filter(Boolean))];
+  for (const organId of organIds) {
+    if (loadedOrganIds.has(organId)) continue;
+    const list = await FileStorageApi.list({ organId });
+    for (const item of list) {
+      storageNameById[item.id] = item.name;
+    }
+    loadedOrganIds.add(organId);
+  }
+}
+
+function storageLabel(row: FileObject): string {
+  if (!row.storageId) {
+    return t('MG_FILE_STORAGE_WORKSPACE', '工作区');
+  }
+  return storageNameById[row.storageId] || String(row.storageId);
+}
+
+async function refreshQueryStorageOptions() {
+  try {
+    queryStorageOptions.value = await loadActiveStorages(queryForm.organId);
+  } catch {
+    queryStorageOptions.value = [];
+  }
 }
 
 // ---------------------------------------------------------------- 列表
@@ -206,11 +346,14 @@ const queryForm = reactive({
   organId: undefined as number | undefined,
   name: '',
   source: '',
+  retention: '',
+  storageId: undefined as number | undefined,
   publicFlag: undefined as number | undefined,
 });
 
 const pagination = reactive({ pageNum: 1, pageSize: 10, total: 0 });
 const tableData = ref<FileObject[]>([]);
+const selectedRows = ref<FileObject[]>([]);
 
 const loadData = async () => {
   try {
@@ -224,6 +367,8 @@ const loadData = async () => {
     } as PageSelectListDto & FileObjectQuery);
     tableData.value = pageData.records;
     pagination.total = pageData.total;
+    selectedRows.value = [];
+    await ensureStorageNames(pageData.records);
   } catch {
     // 请求失败已由 http 层统一提示
   }
@@ -231,6 +376,10 @@ const loadData = async () => {
 
 const handleSortChange = (params: Record<string, string>) => {
   queryFormRef.value?.updateSorts(params);
+};
+
+const handleSelectionChange = (rows: FileObject[]) => {
+  selectedRows.value = rows;
 };
 
 const handleSearch = () => {
@@ -245,6 +394,8 @@ const handleReset = () => {
   queryForm.organId = undefined;
   queryForm.name = '';
   queryForm.source = '';
+  queryForm.retention = '';
+  queryForm.storageId = undefined;
   queryForm.publicFlag = undefined;
   pagination.pageNum = 1;
   loadData();
@@ -261,6 +412,14 @@ const handlePageChange = (page: number) => {
   loadData();
 };
 
+watch(
+  () => queryForm.organId,
+  () => {
+    queryForm.storageId = undefined;
+    refreshQueryStorageOptions();
+  },
+);
+
 // ---------------------------------------------------------------- 上传
 
 const uploadRef = ref<UploadInstance | null>(null);
@@ -269,18 +428,37 @@ const uploading = ref(false);
 const uploadPercent = ref(0);
 const uploadForm = reactive({
   organId: undefined as number | undefined,
+  storageId: undefined as number | undefined,
   public: false,
   file: null as File | null,
 });
 
 const openUpload = () => {
   uploadForm.organId = undefined;
+  uploadForm.storageId = undefined;
   uploadForm.public = false;
   uploadForm.file = null;
   uploadPercent.value = 0;
+  uploadStorageOptions.value = [];
   uploadRef.value?.clearFiles();
   uploadVisible.value = true;
 };
+
+watch(
+  () => uploadForm.organId,
+  async (organId) => {
+    uploadForm.storageId = undefined;
+    if (!organId) {
+      uploadStorageOptions.value = [];
+      return;
+    }
+    try {
+      uploadStorageOptions.value = await loadActiveStorages(organId);
+    } catch {
+      uploadStorageOptions.value = [];
+    }
+  },
+);
 
 const handleFileChange = (file: UploadFile) => {
   uploadForm.file = file.raw ?? null;
@@ -298,12 +476,13 @@ const handleFileExceed = (files: File[]) => {
 
 const submitUpload = async () => {
   const file = uploadForm.file;
-  if (!file) return;
+  if (!file || !uploadForm.storageId) return;
   uploading.value = true;
   uploadPercent.value = 0;
   try {
     await FileObjectApi.upload(file, {
       organId: uploadForm.organId,
+      storageId: uploadForm.storageId,
       publicFlag: uploadForm.public ? PUBLIC_YES : PUBLIC_NO,
       onProgress: (percent) => (uploadPercent.value = percent),
     });
@@ -315,6 +494,59 @@ const submitUpload = async () => {
     // 请求失败已由 http 层统一提示
   } finally {
     uploading.value = false;
+  }
+};
+
+// ---------------------------------------------------------------- 转存
+
+const transferVisible = ref(false);
+const transferring = ref(false);
+const transferForm = reactive({
+  storageId: undefined as number | undefined,
+  fileIds: [] as number[],
+  organId: undefined as number | undefined,
+});
+
+const openBatchTransfer = () => {
+  const transientRows = selectedRows.value.filter((row) => row.retention === FileRetention.TRANSIENT);
+  if (!transientRows.length) {
+    ElMessage.warning(t('MG_FILE_TIP_TRANSFER_NONE', '请勾选暂存文件后再转存'));
+    return;
+  }
+  openTransfer(transientRows);
+};
+
+const openTransfer = async (rows: FileObject[]) => {
+  const organIds = [...new Set(rows.map((row) => row.organId))];
+  if (organIds.length !== 1) {
+    ElMessage.warning(t('MG_FILE_TIP_TRANSFER_SAME_ORGAN', '批量转存的文件必须属于同一机构'));
+    return;
+  }
+  const organId = organIds[0];
+  transferForm.fileIds = rows.map((row) => row.id);
+  transferForm.organId = organId;
+  transferForm.storageId = undefined;
+  try {
+    transferStorageOptions.value = await loadActiveStorages(organId);
+  } catch {
+    transferStorageOptions.value = [];
+  }
+  transferVisible.value = true;
+};
+
+const submitTransfer = async () => {
+  if (!transferForm.storageId || !transferForm.fileIds.length) return;
+  transferring.value = true;
+  try {
+    const results = await FileObjectApi.transfer(transferForm.fileIds, transferForm.storageId);
+    const count = results.filter((item) => item.transferred).length;
+    ElMessage.success(t('MG_FILE_MSG_TRANSFER_OK', { count }, '已转存 {count} 个文件'));
+    transferVisible.value = false;
+    await loadData();
+  } catch {
+    // 请求失败已由 http 层统一提示
+  } finally {
+    transferring.value = false;
   }
 };
 
@@ -412,6 +644,7 @@ const handleDelete = (row: FileObject) => {
 };
 
 onMounted(() => {
+  refreshQueryStorageOptions();
   loadData();
 });
 </script>
@@ -445,6 +678,12 @@ onMounted(() => {
   font-size: 18px;
   font-weight: 600;
   line-height: 1.4;
+}
+
+.file_object-page__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .file_object-page__pagination {

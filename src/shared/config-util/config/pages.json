@@ -98,5 +98,10 @@
     "pageName": "文件库",
     "pageCode": "file_object",
     "linkPath": "/file_object"
+  },
+  {
+    "pageName": "存储配置",
+    "pageCode": "file_storage",
+    "linkPath": "/file_storage"
   }
 ]
